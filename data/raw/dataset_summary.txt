@@ -1,0 +1,25 @@
+FILE: traffic_sensor_log.csv
+shape: (178468, 17)
+columns: ['road_id', 'road_name', 'latitude', 'longitude', 'weather_station_id', 'date', 'time', 'traffic_volume', 'vehicle_count', 'vehicle_type_dist', 'avg_speed', 'occupancy']
+head:
+road_id         road_name  latitude  longitude weather_station_id       date  time  traffic_volume  vehicle_count                                   vehicle_type_dist  avg_speed  occupancy congestion_level  travel_time  accident_count  signal_timing  road_capacity
+ NL-007   Kingsway @ Park 28.647903  77.149142           WS-NORTH 2025-02-26 07:30           706.0            706 {"2W": 0.37, "Car": 0.43, "LCV": 0.11, "HCV": 0.09}       31.2       59.6         Moderate         2.12               0             54           1928
+ NL-014 Industrial Link B 28.594749  77.253501         WS-CENTRAL 2025-03-23 21:00           308.0            308  {"2W": 0.43, "Car": 0.39, "LCV": 0.08, "HCV": 0.1}       53.5       16.8        Free-flow         2.03               0             32           2327
+
+---
+FILE: weather_observations.csv
+shape: (10872, 7)
+columns: ['station_id', 'date', 'time', 'weather_condition', 'temperature', 'rainfall', 'visibility']
+head:
+station_id       date  time weather_condition  temperature  rainfall  visibility
+  WS-NORTH 01/01/2025 00:00             Clear         12.7       0.0     10000.0
+  WS-NORTH 01/01/2025 01:00             Clear          8.8       0.0     10000.0
+
+---
+FILE: calendar_events.csv
+shape: (151, 6)
+columns: ['date', 'public_holiday', 'holiday_name', 'event_flag', 'event_name', 'roadwork_flag']
+head:
+      date  public_holiday   holiday_name  event_flag event_name  roadwork_flag
+2025-01-01               1 New Year's Day           0        NaN              0
+2025-01-02               0            NaN           0        NaN              0
