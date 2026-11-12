@@ -3,6 +3,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from app.core.config import settings
 from pipeline.clean import clean_sensor_data
 from pipeline.dataset import make_windows
 from pipeline.features import add_lag_and_rolling_features, add_time_features
@@ -100,3 +101,8 @@ def test_diffusion_conv_normalizes_neighbor_messages() -> None:
     assert np.allclose(Y[0], np.array([2.5]), atol=1e-6)
     assert np.allclose(Y[1], np.array([1.0]), atol=1e-6)
     assert np.allclose(Y[2], np.array([1.0]), atol=1e-6)
+
+
+def test_data_paths_resolve_to_project_root() -> None:
+    assert settings.RAW_DIR.exists()
+    assert (settings.RAW_DIR / "traffic_sensor_log.csv").exists()

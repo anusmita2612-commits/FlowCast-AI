@@ -1,4 +1,74 @@
+import { useEffect, useMemo, useState } from 'react';
+
+type Summary = {
+  roads: number;
+  samples: number;
+  average_volume: number;
+  average_speed: number;
+  latest_volume: number;
+  dominant_congestion: string;
+  alert_roads: number;
+  corridor_risk: number;
+};
+
+type AlertItem = {
+  id: string;
+  road_id: string;
+  severity: string;
+  vc_ratio: number;
+  message: string;
+};
+
 export default function App() {
+  const [summary, setSummary] = useState<Summary | null>(null);
+  const [alerts, setAlerts] = useState<AlertItem[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    Promise.all([
+      fetch('/api/v1/analytics/summary'),
+      fetch('/api/v1/alerts'),
+    ])
+      .then(async ([summaryResponse, alertResponse]) => {
+        const nextSummary = (await summaryResponse.json()) as Summary;
+        const nextAlerts = (await alertResponse.json()) as AlertItem[];
+        setSummary(nextSummary);
+        setAlerts(nextAlerts);
+      })
+      .catch(() => {
+        setSummary(null);
+        setAlerts([]);
+      })
+      .finally(() => setLoading(false));
+  }, []);
+
+  const cards = useMemo(() => {
+    if (!summary) {
+      return [];
+    }
+
+    return [
+      {
+        label: 'Current volume',
+        value: `${Math.round(summary.latest_volume).toLocaleString()}`,
+        detail: `${summary.average_volume.toFixed(1)} avg veh / sample`,
+        tone: 'freeflow',
+      },
+      {
+        label: 'Congestion',
+        value: summary.dominant_congestion,
+        detail: `${summary.alert_roads} segments above threshold`,
+        tone: summary.dominant_congestion === 'Severe' ? 'severe' : summary.dominant_congestion === 'Heavy' ? 'moderate' : 'freeflow',
+      },
+      {
+        label: 'Accident risk',
+        value: `${summary.corridor_risk.toFixed(1)}%`,
+        detail: `${summary.roads} roads monitored`,
+        tone: summary.corridor_risk > 20 ? 'severe' : summary.corridor_risk > 10 ? 'moderate' : 'freeflow',
+      },
+    ];
+  }, [summary]);
+
   return (
     <main className="min-h-screen bg-slate-950 p-8 text-slate-100">
       <div className="mx-auto max-w-6xl rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl">
@@ -8,15 +78,49 @@ export default function App() {
             <h1 className="mt-2 text-3xl font-bold">Predictive corridor command center</h1>
           </div>
           <span className="rounded-full border border-emerald-500/50 bg-emerald-500/10 px-3 py-1 text-sm text-emerald-300">
-            Live status: stable
+            {loading ? 'Loading live data…' : 'Live status: active'}
           </span>
         </header>
 
-        <section className="grid gap-4 md:grid-cols-3">
-          <SummaryCard label="Current volume" value="11,280" detail="+4.2% vs baseline" tone="freeflow" />
-          <SummaryCard label="Congestion" value="Moderate" detail="7 segments above threshold" tone="moderate" />
-          <SummaryCard label="Accident risk" value="Low" detail="2.1% corridor risk" tone="severe" />
-        </section>
+        {summary ? (
+          <>
+            <section className="grid gap-4 md:grid-cols-3">
+              {cards.map((card) => (
+                <SummaryCard key={card.label} label={card.label} value={card.value} detail={card.detail} tone={card.tone} />
+              ))}
+            </section>
+
+            <section className="mt-8 rounded-xl border border-slate-800 bg-slate-950/70 p-4">
+              <div className="mb-4 flex items-center justify-between">
+                <h2 className="text-lg font-semibold">Active corridor alerts</h2>
+                <span className="text-sm text-slate-400">{alerts.length} live alerts</span>
+              </div>
+
+              {alerts.length === 0 ? (
+                <p className="text-sm text-slate-300">No alerting roads above the bottleneck threshold.</p>
+              ) : (
+                <ul className="space-y-3">
+                  {alerts.map((alert) => (
+                    <li key={alert.id} className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-900/80 px-3 py-2">
+                      <div>
+                        <p className="font-medium text-slate-100">{alert.road_id}</p>
+                        <p className="text-sm text-slate-400">{alert.message}</p>
+                      </div>
+                      <div className="text-right">
+                        <span className="block text-sm font-semibold text-yellow-300">{alert.severity}</span>
+                        <span className="text-xs text-slate-400">V/C {alert.vc_ratio}</span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </>
+        ) : (
+          <div className="rounded-xl border border-slate-800 bg-slate-950 p-6 text-sm text-slate-300">
+            {loading ? 'Loading corridor metrics…' : 'Unable to load live traffic metrics from the backend.'}
+          </div>
+        )}
       </div>
     </main>
   );

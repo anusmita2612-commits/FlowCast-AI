@@ -1,8 +1,8 @@
 import os
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parents[2]
-PROJECT_ROOT = BASE_DIR.parent
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 class Settings:
     APP_NAME: str = "FlowCast API"
@@ -12,7 +12,7 @@ class Settings:
         "http://localhost:5173",
         "http://127.0.0.1:5173",
     ]
-    DATA_DIR: Path = BASE_DIR / "data"
+    DATA_DIR: Path = PROJECT_ROOT / "data"
     RAW_DIR: Path = DATA_DIR / "raw"
     PROCESSED_DIR: Path = DATA_DIR / "processed"
 

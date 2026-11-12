@@ -33,8 +33,8 @@ make web
 ```
 
 ## Assumptions
-- The real data files are not currently present in this workspace, so the repository is scaffolded and validated with synthetic pipeline checks rather than a full model run.
-- The default project root is the current workspace folder; once the actual `traffic_sensor_log.csv`, `weather_observations.csv`, `calendar_events.csv`, and DOCX briefing files are added, the pipeline can be run without changing the topology.
+- The project is validated against the real Northline Corridor files now stored under `data/raw/` and the application resolves them from the workspace root rather than the backend folder.
+- The default project root is the current workspace folder, and the pipeline expects the corridor CSVs to remain in the top-level `data/raw/` directory.
 
 ## Known limitations
 - No real topology or lane-level crash data is available in the current workspace.
