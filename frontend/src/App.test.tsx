@@ -39,9 +39,28 @@ describe('FlowCast dashboard', () => {
       message: 'Congestion is elevated.',
     }];
 
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => ({
-      json: async () => String(input).includes('/summary') ? summary : alerts,
-    }) as Response);
+    const responses: Record<string, unknown> = {
+      '/analytics/summary': summary,
+      '/alerts': alerts,
+      '/recommendations': [],
+      '/segments': { segments: [] },
+      '/predictions': { road_id: 'NL-001', forecast: { volume: 240, speed: 40 }, confidence: 0.8, horizon_min: 15 },
+      '/analytics/trends': { labels: [], volume: [], speed: [] },
+      '/analytics/heatmap': { cells: [] },
+      '/analytics/compare': { series: [] },
+      '/models/performance': { status: 'trained', metrics: {} },
+      '/models/evaluation-details': {},
+      '/models/feature-importance': {},
+      '/analytics/forecasts': { rows: [] },
+      '/analytics/weather-impact': { conditions: [] },
+      '/reports/data-quality': { report: '# Data quality' },
+      '/models/cards': { diffusion_gru: '# Model card' },
+    };
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const path = String(input).replace('/api/v1', '');
+      const responseKey = Object.keys(responses).find((key) => path.startsWith(key));
+      return { ok: true, status: 200, statusText: 'OK', json: async () => (responseKey ? responses[responseKey] : null) } as Response;
+    });
 
     host = document.createElement('div');
     document.body.append(host);
@@ -51,8 +70,15 @@ describe('FlowCast dashboard', () => {
     });
 
     expect(host.textContent).toContain('138');
-    expect(host.textContent).toContain('25 roads monitored');
+    expect(host.textContent).toContain('measured samples');
     expect(host.textContent).toContain('NL-001');
     expect(host.textContent).toContain('Congestion is elevated.');
+
+    const navigationButtons = host.querySelectorAll('nav button');
+    expect(navigationButtons).toHaveLength(11);
+    for (const button of navigationButtons) {
+      await act(async () => button.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+      expect(host.querySelector('section[aria-label]')?.getAttribute('aria-label')).toBe(button.textContent);
+    }
   });
 });

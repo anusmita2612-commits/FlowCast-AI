@@ -1,6 +1,11 @@
 __pycache__/
 *.pyc
 *.tsbuildinfo
+*.db
+models/*.pt
+models/*.joblib
+models/*.csv
+models/*.json
 .venv/
 node_modules/
 dist/

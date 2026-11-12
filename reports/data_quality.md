@@ -18,6 +18,6 @@
 - Null `visibility`: 111
 
 ## Notes
-- Weather labels include mixed formatting like Clear/clear/CLEAR and Rain/rainy/RAIN, which must be harmonized to the canonical set {Clear, Cloudy, Rain, Fog}.
-- Weather observations use DD/MM/YYYY timestamps; the traffic log stores a date and time field that must be normalized before merging.
-- All invalid records are quarantined rather than silently dropped, and the pipeline reindexes to the corridor-wide 25x30-minute grid before imputation.
+- Weather labels include mixed case and aliases; canonicalize labels before joining weather to traffic.
+- Weather observations use DD/MM/YYYY timestamps; the traffic log stores date and time in separate fields.
+- This report profiles source defects; it does not itself write a quarantine or cleaned dataset. Model preparation aligns timestamps, forward-fills predictor gaps using past values only, and masks unavailable targets. Database seeding separately reports duplicate and missing-key counts.

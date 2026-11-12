@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from pipeline.ingest import load_raw_frames, summarize_quality, write_quality_report
+from pipeline.train_models import run_benchmark
 
 
 def run_pipeline() -> dict[str, object]:
@@ -12,7 +13,8 @@ def run_pipeline() -> dict[str, object]:
     summary = summarize_quality(frames)
     report_path = Path(__file__).resolve().parents[2] / "reports" / "data_quality.md"
     write_quality_report(report_path, summary)
-    return {"status": "ok", "summary": summary, "report": str(report_path)}
+    benchmark = run_benchmark()
+    return {"status": "ok", "summary": summary, "benchmark": benchmark, "report": str(report_path)}
 
 
 if __name__ == "__main__":
