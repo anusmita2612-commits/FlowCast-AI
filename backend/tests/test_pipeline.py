@@ -7,6 +7,8 @@ from pipeline.clean import clean_sensor_data
 from pipeline.dataset import make_windows
 from pipeline.features import add_lag_and_rolling_features, add_time_features
 from pipeline.graph import build_adjacency_matrix
+from pipeline.ml_baselines import linear_regression_numpy_gradient_descent
+from pipeline.stgnn import diffusion_conv
 
 
 def _demo_sensor_frame() -> pd.DataFrame:
@@ -78,3 +80,23 @@ def test_make_windows_produces_tensor_shape() -> None:
     assert X.ndim == 3
     assert y.ndim == 2
     assert X.shape[1] == 3
+
+
+def test_linear_regression_numpy_gradient_descent_reduces_loss() -> None:
+    rng = np.random.default_rng(7)
+    X = np.linspace(0.0, 10.0, 200, dtype=float).reshape(-1, 1)
+    y = 3.0 * X[:, 0] + 5.0 + rng.normal(0.0, 0.5, size=X.shape[0])
+    model = linear_regression_numpy_gradient_descent(X, y, learning_rate=0.05, epochs=300)
+    assert model["loss"] < 4.0
+    assert np.isfinite(model["bias"])
+    assert model["weights"].shape == (1,)
+
+
+def test_diffusion_conv_normalizes_neighbor_messages() -> None:
+    A = np.array([[0.0, 1.0, 1.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]], dtype=float)
+    X = np.array([[1.0], [2.0], [3.0]], dtype=float)
+    Y = diffusion_conv(A, X)
+    assert Y.shape == (3, 1)
+    assert np.allclose(Y[0], np.array([2.5]), atol=1e-6)
+    assert np.allclose(Y[1], np.array([1.0]), atol=1e-6)
+    assert np.allclose(Y[2], np.array([1.0]), atol=1e-6)
