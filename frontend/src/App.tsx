@@ -17,9 +17,14 @@ type Data = { summary: Summary | null; alerts: AlertItem[]; recommendations: Rec
 const emptyData: Data = { summary: null, alerts: [], recommendations: [], segments: [], prediction: null, trends: null, heatmap: [], comparison: [], performance: null, evaluationDetails: {}, importance: {}, forecasts: [], weather: [], qualityReport: '', modelCards: {} };
 const views = ['Live prediction', 'Historical trends', 'Congestion heatmap', 'Road comparison', 'Model performance', 'Feature importance', 'Forecast visualisation', 'Prediction confidence', 'Weather vs traffic', 'Data quality', 'Model cards'] as const;
 type View = (typeof views)[number];
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '');
+
+function apiUrl(path: string) {
+  return `${API_BASE_URL}${path}`;
+}
 
 async function getJson<T>(path: string, signal: AbortSignal): Promise<T> {
-  const response = await fetch(path, { signal });
+  const response = await fetch(apiUrl(path), { signal });
   if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
   return response.json() as Promise<T>;
 }
@@ -107,13 +112,13 @@ export default function App() {
   }, [view, loadedViews]);
 
   async function updateAlert(alertId: string, status: 'acknowledged' | 'resolved') {
-    const response = await fetch(`/api/v1/alerts/${alertId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
+    const response = await fetch(apiUrl(`/api/v1/alerts/${alertId}`), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
     if (!response.ok) throw new Error('Alert status could not be updated.');
     setData((current) => ({ ...current, alerts: current.alerts.filter((alert) => alert.id !== alertId) }));
   }
 
   return <main className="flowcast-frame min-h-screen p-4 md:p-8"><div className="flowcast-content mx-auto max-w-7xl">
-    <header className="flowcast-header mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-slate-700 pb-5"><div><p className="flowcast-eyebrow text-xs font-semibold uppercase tracking-[0.2em]">FlowCast <span>/</span> Northline Corridor</p><h1 className="mt-2 text-2xl font-bold md:text-3xl">Predictive traffic operations</h1><p className="flowcast-subtitle mt-1 text-sm">Corridor snapshot <span aria-hidden="true">·</span> 30-minute model horizon</p></div><div className="flex flex-wrap items-center gap-4"><a className="flowcast-export text-sm" href="/api/v1/reports/summary?format=csv"><span aria-hidden="true">↓</span> Export CSV</a><div className="flowcast-connection flex items-center gap-2 text-sm" aria-live="polite"><span className={`h-2 w-2 rounded-full ${loading ? 'bg-amber-400' : error ? 'bg-red-400' : 'bg-emerald-400'}`} />{loading ? 'Loading corridor data' : error ? 'Data unavailable' : 'Data connected'}</div></div></header>
+    <header className="flowcast-header mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-slate-700 pb-5"><div><p className="flowcast-eyebrow text-xs font-semibold uppercase tracking-[0.2em]">FlowCast <span>/</span> Northline Corridor</p><h1 className="mt-2 text-2xl font-bold md:text-3xl">Predictive traffic operations</h1><p className="flowcast-subtitle mt-1 text-sm">Corridor snapshot <span aria-hidden="true">·</span> 30-minute model horizon</p></div><div className="flex flex-wrap items-center gap-4"><a className="flowcast-export text-sm" href={apiUrl('/api/v1/reports/summary?format=csv')}><span aria-hidden="true">↓</span> Export CSV</a><div className="flowcast-connection flex items-center gap-2 text-sm" aria-live="polite"><span className={`h-2 w-2 rounded-full ${loading ? 'bg-amber-400' : error ? 'bg-red-400' : 'bg-emerald-400'}`} />{loading ? 'Loading corridor data' : error ? 'Data unavailable' : 'Data connected'}</div></div></header>
     {error && <div role="alert" className="mb-4 border-l-4 border-red-500 bg-red-950/40 px-4 py-3 text-sm">{error}</div>}
     <nav className="flowcast-tabs mb-6 flex gap-2 overflow-x-auto border-b border-slate-800 pb-2" aria-label="Analytics views">{views.map((item, index) => <button key={item} type="button" onClick={() => setView(item)} aria-pressed={view === item} className={`shrink-0 border-b-2 px-3 py-2 text-sm font-medium ${view === item ? 'border-cyan-400 text-cyan-300' : 'border-transparent text-slate-400 hover:text-white'}`}><span className="flowcast-tab-number">{String(index + 1).padStart(2, '0')}</span>{item}</button>)}</nav>
     <section aria-label={view} aria-busy={viewLoading}>

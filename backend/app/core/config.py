@@ -12,8 +12,12 @@ class Settings:
     BACKEND_DIR: Path = BACKEND_DIR
     DATABASE_URL: str = os.getenv("DATABASE_URL", f"sqlite:///{DEFAULT_DATABASE_PATH.as_posix()}")
     CORS_ORIGINS: list[str] = [
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
+        origin.strip().rstrip("/")
+        for origin in os.getenv(
+            "CORS_ORIGINS",
+            "http://localhost:5173,http://127.0.0.1:5173",
+        ).split(",")
+        if origin.strip()
     ]
     DATA_DIR: Path = PROJECT_ROOT / "data"
     RAW_DIR: Path = DATA_DIR / "raw"

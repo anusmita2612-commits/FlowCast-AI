@@ -35,6 +35,15 @@ make web
 
 `make all` performs setup, data checks, model training/evaluation, and database seeding. Start the API and frontend in separate terminals with `make serve` and `make web`.
 
+## Production deployment (Vercel + Render)
+
+The frontend is deployed on Vercel and the FastAPI backend on Render. Create a Render Blueprint from this repository using `render.yaml`; it configures the API service and `/health` check. After the service is live:
+
+1. In Vercel, add `VITE_API_BASE_URL` with the Render service URL, such as `https://flowcast-api.onrender.com`, then redeploy the frontend.
+2. In Render, set `CORS_ORIGINS` to the exact Vercel site origin if it differs from `https://flow-cast-ai-4cpv.vercel.app`.
+
+The frontend uses relative `/api` requests locally through Vite's proxy when `VITE_API_BASE_URL` is unset, and uses the configured backend URL in production.
+
 ## Assumptions
 - The project is validated against the real Northline Corridor files now stored under `data/raw/` and the application resolves them from the workspace root rather than the backend folder.
 - The default project root is the current workspace folder, and the pipeline expects the corridor CSVs to remain in the top-level `data/raw/` directory.
