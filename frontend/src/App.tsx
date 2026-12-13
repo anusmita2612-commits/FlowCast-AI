@@ -27,7 +27,9 @@ async function getJson<T>(path: string, signal: AbortSignal): Promise<T> {
 export default function App() {
   const [data, setData] = useState<Data>(emptyData);
   const [view, setView] = useState<View>('Live prediction');
+  const [loadedViews, setLoadedViews] = useState<Set<View>>(() => new Set(['Live prediction']));
   const [loading, setLoading] = useState(true);
+  const [viewLoading, setViewLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -38,18 +40,8 @@ export default function App() {
       getJson<Recommendation[]>('/api/v1/recommendations?horizon=30', controller.signal),
       getJson<{ segments: Segment[] }>('/api/v1/segments', controller.signal),
       getJson<Prediction>('/api/v1/predictions', controller.signal),
-      getJson<Trend>('/api/v1/analytics/trends', controller.signal),
-      getJson<{ cells: HeatCell[] }>('/api/v1/analytics/heatmap', controller.signal),
-      getJson<{ series: CompareRow[] }>('/api/v1/analytics/compare?road_ids=NL-001,NL-002,NL-003', controller.signal),
-      getJson<Performance>('/api/v1/models/performance', controller.signal),
-      getJson<Record<string, EvaluationDetail>>('/api/v1/models/evaluation-details', controller.signal),
-      getJson<Record<string, number>>('/api/v1/models/feature-importance', controller.signal),
-      getJson<{ rows: Forecast[] }>('/api/v1/analytics/forecasts?limit=500', controller.signal),
-      getJson<{ conditions: WeatherCondition[] }>('/api/v1/analytics/weather-impact', controller.signal),
-      getJson<{ report: string }>('/api/v1/reports/data-quality', controller.signal),
-      getJson<Record<string, string>>('/api/v1/models/cards', controller.signal),
-    ]).then(([summary, alerts, recommendations, segments, prediction, trends, heatmap, comparison, performance, evaluationDetails, importance, forecasts, weather, quality, cards]) => {
-      setData({ summary, alerts, recommendations, segments: segments.segments, prediction, trends, heatmap: heatmap.cells, comparison: comparison.series, performance, evaluationDetails, importance, forecasts: forecasts.rows, weather: weather.conditions, qualityReport: quality.report, modelCards: cards });
+    ]).then(([summary, alerts, recommendations, segments, prediction]) => {
+      setData((current) => ({ ...current, summary, alerts, recommendations, segments: segments.segments, prediction }));
       setError(null);
     }).catch((reason: unknown) => {
       if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : 'Unable to load corridor data.');
@@ -59,17 +51,73 @@ export default function App() {
     return () => controller.abort();
   }, []);
 
+  useEffect(() => {
+    if (loadedViews.has(view)) {
+      setViewLoading(false);
+      return;
+    }
+    const controller = new AbortController();
+    let request: Promise<void>;
+    setViewLoading(true);
+
+    switch (view) {
+      case 'Historical trends':
+        request = getJson<Trend>('/api/v1/analytics/trends', controller.signal).then((trends) => setData((current) => ({ ...current, trends })));
+        break;
+      case 'Congestion heatmap':
+        request = getJson<{ cells: HeatCell[] }>('/api/v1/analytics/heatmap', controller.signal).then(({ cells }) => setData((current) => ({ ...current, heatmap: cells })));
+        break;
+      case 'Road comparison':
+        request = getJson<{ series: CompareRow[] }>('/api/v1/analytics/compare?road_ids=NL-001,NL-002,NL-003', controller.signal).then(({ series }) => setData((current) => ({ ...current, comparison: series })));
+        break;
+      case 'Model performance':
+        request = Promise.all([
+          getJson<Performance>('/api/v1/models/performance', controller.signal),
+          getJson<Record<string, EvaluationDetail>>('/api/v1/models/evaluation-details', controller.signal),
+        ]).then(([performance, evaluationDetails]) => setData((current) => ({ ...current, performance, evaluationDetails })));
+        break;
+      case 'Feature importance':
+        request = getJson<Record<string, number>>('/api/v1/models/feature-importance', controller.signal).then((importance) => setData((current) => ({ ...current, importance })));
+        break;
+      case 'Forecast visualisation':
+      case 'Prediction confidence':
+        request = getJson<{ rows: Forecast[] }>('/api/v1/analytics/forecasts?limit=200', controller.signal).then(({ rows }) => setData((current) => ({ ...current, forecasts: rows })));
+        break;
+      case 'Weather vs traffic':
+        request = getJson<{ conditions: WeatherCondition[] }>('/api/v1/analytics/weather-impact', controller.signal).then(({ conditions }) => setData((current) => ({ ...current, weather: conditions })));
+        break;
+      case 'Data quality':
+        request = getJson<{ report: string }>('/api/v1/reports/data-quality', controller.signal).then(({ report }) => setData((current) => ({ ...current, qualityReport: report })));
+        break;
+      case 'Model cards':
+        request = getJson<Record<string, string>>('/api/v1/models/cards', controller.signal).then((modelCards) => setData((current) => ({ ...current, modelCards })));
+        break;
+      default:
+        request = Promise.resolve();
+    }
+
+    request.then(() => {
+      if (!controller.signal.aborted) setLoadedViews((current) => new Set(current).add(view));
+    }).catch((reason: unknown) => {
+      if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : `Unable to load ${view.toLowerCase()}.`);
+    }).finally(() => {
+      if (!controller.signal.aborted) setViewLoading(false);
+    });
+    return () => controller.abort();
+  }, [view, loadedViews]);
+
   async function updateAlert(alertId: string, status: 'acknowledged' | 'resolved') {
     const response = await fetch(`/api/v1/alerts/${alertId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
     if (!response.ok) throw new Error('Alert status could not be updated.');
     setData((current) => ({ ...current, alerts: current.alerts.filter((alert) => alert.id !== alertId) }));
   }
 
-  return <main className="min-h-screen bg-slate-950 p-4 text-slate-100 md:p-8"><div className="mx-auto max-w-7xl">
-    <header className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-slate-700 pb-5"><div><p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-400">FlowCast / Northline Corridor</p><h1 className="mt-2 text-2xl font-bold md:text-3xl">Predictive traffic operations</h1></div><div className="flex items-center gap-4"><a className="text-sm text-cyan-300 hover:text-white" href="/api/v1/reports/summary?format=csv">Export CSV</a><div className="flex items-center gap-2 text-sm text-slate-300" aria-live="polite"><span className={`h-2 w-2 rounded-full ${loading ? 'bg-amber-400' : error ? 'bg-red-400' : 'bg-emerald-400'}`} />{loading ? 'Loading corridor data' : error ? 'Data unavailable' : 'Data connected'}</div></div></header>
+  return <main className="flowcast-frame min-h-screen p-4 md:p-8"><div className="flowcast-content mx-auto max-w-7xl">
+    <header className="flowcast-header mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-slate-700 pb-5"><div><p className="flowcast-eyebrow text-xs font-semibold uppercase tracking-[0.2em]">FlowCast <span>/</span> Northline Corridor</p><h1 className="mt-2 text-2xl font-bold md:text-3xl">Predictive traffic operations</h1><p className="flowcast-subtitle mt-1 text-sm">Corridor snapshot <span aria-hidden="true">·</span> 30-minute model horizon</p></div><div className="flex flex-wrap items-center gap-4"><a className="flowcast-export text-sm" href="/api/v1/reports/summary?format=csv"><span aria-hidden="true">↓</span> Export CSV</a><div className="flowcast-connection flex items-center gap-2 text-sm" aria-live="polite"><span className={`h-2 w-2 rounded-full ${loading ? 'bg-amber-400' : error ? 'bg-red-400' : 'bg-emerald-400'}`} />{loading ? 'Loading corridor data' : error ? 'Data unavailable' : 'Data connected'}</div></div></header>
     {error && <div role="alert" className="mb-4 border-l-4 border-red-500 bg-red-950/40 px-4 py-3 text-sm">{error}</div>}
-    <nav className="mb-6 flex gap-2 overflow-x-auto border-b border-slate-800 pb-2" aria-label="Analytics views">{views.map((item) => <button key={item} type="button" onClick={() => setView(item)} aria-pressed={view === item} className={`shrink-0 border-b-2 px-3 py-2 text-sm font-medium ${view === item ? 'border-cyan-400 text-cyan-300' : 'border-transparent text-slate-400 hover:text-white'}`}>{item}</button>)}</nav>
-    <section aria-label={view}>
+    <nav className="flowcast-tabs mb-6 flex gap-2 overflow-x-auto border-b border-slate-800 pb-2" aria-label="Analytics views">{views.map((item, index) => <button key={item} type="button" onClick={() => setView(item)} aria-pressed={view === item} className={`shrink-0 border-b-2 px-3 py-2 text-sm font-medium ${view === item ? 'border-cyan-400 text-cyan-300' : 'border-transparent text-slate-400 hover:text-white'}`}><span className="flowcast-tab-number">{String(index + 1).padStart(2, '0')}</span>{item}</button>)}</nav>
+    <section aria-label={view} aria-busy={viewLoading}>
+      {viewLoading && <p className="view-loading" role="status">Updating {view.toLowerCase()}…</p>}
       {view === 'Live prediction' && <LiveView data={data} onAlertUpdate={updateAlert} />}
       {view === 'Historical trends' && <TrendsView data={data} />}
       {view === 'Congestion heatmap' && <HeatmapView data={data} />}
@@ -122,7 +170,7 @@ function WeatherView({ data }: { data: Data }) { return <><SectionTitle title="W
 function QualityView({ report }: { report: string }) { return <><SectionTitle title="Data quality" meta="Pipeline audit from the raw corridor files" /><pre className="max-h-[70vh] overflow-auto whitespace-pre-wrap border-y border-slate-800 py-4 font-mono text-sm leading-6 text-slate-300">{report || 'No quality report has been generated.'}</pre></>; }
 function ModelCardsView({ cards }: { cards: Record<string, string> }) { return <><SectionTitle title="Model cards" meta={`${Object.keys(cards).length} evaluated model artifacts`} /><div className="space-y-6">{Object.entries(cards).map(([name, body]) => <article key={name} className="border-t border-slate-800 pt-4"><h3 className="mb-2 font-semibold">{name.replaceAll('_', ' ')}</h3><pre className="whitespace-pre-wrap font-mono text-sm leading-6 text-slate-300">{body}</pre></article>)}</div></>; }
 function SeriesChart({ title, values, labels, color }: { title: string; values: number[]; labels: string[]; color: string }) { const selected = values.slice(-30); const maximum = Math.max(...selected, 1); return <div><h3 className="mb-3 text-sm font-semibold text-slate-300">{title}</h3><div className="flex h-56 items-end gap-1 border-b border-l border-slate-700 px-2">{selected.map((value, i) => <div key={`${labels[labels.length - selected.length + i]}-${i}`} className={`min-w-1 flex-1 ${color}`} title={`${labels[labels.length - selected.length + i]}: ${value.toFixed(1)}`} style={{ height: `${Math.max(2, value / maximum * 100)}%` }} />)}</div><div className="mt-2 flex justify-between text-xs text-slate-500"><span>{labels[Math.max(0, labels.length - selected.length)]}</span><span>{labels.at(-1)}</span></div></div>; }
-function Metric({ label, value, detail }: { label: string; value: string; detail: string }) { return <article className="border-l-2 border-cyan-500 bg-slate-900/70 px-4 py-3"><p className="text-xs uppercase text-slate-400">{label}</p><p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p><p className="mt-1 text-xs text-slate-500">{detail}</p></article>; }
-function SectionTitle({ title, meta }: { title: string; meta: string }) { return <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-lg font-semibold">{title}</h2><p className="text-xs text-slate-500">{meta}</p></div>; }
+function Metric({ label, value, detail }: { label: string; value: string; detail: string }) { const variant = label === '15-minute forecast' ? 'forecast' : label === 'Dominant congestion' ? 'congestion' : label === 'Mean speed' ? 'speed' : 'volume'; return <article className={`metric-card metric-card--${variant}`}><p className="metric-label">{label}</p><p className="metric-value tabular-nums">{value}</p><p className="metric-detail">{detail}</p></article>; }
+function SectionTitle({ title, meta }: { title: string; meta: string }) { return <div className="flowcast-section-title mb-5 flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-lg font-semibold">{title}</h2><p className="text-xs">{meta}</p></div>; }
 function Severity({ value }: { value: string }) { const colors: Record<string, string> = { 'Free-flow': 'text-emerald-300', Moderate: 'text-yellow-300', Heavy: 'text-orange-300', Severe: 'text-red-300' }; return <span className={`text-xs font-semibold ${colors[value] ?? 'text-slate-300'}`}>{value}</span>; }
 function severityColor(ratio: number): string { if (ratio >= 1) return '#ef4444'; if (ratio >= 0.8) return '#f97316'; if (ratio >= 0.5) return '#eab308'; return '#10b981'; }

@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from functools import lru_cache
 
 import pandas as pd
 
 from app.core.config import settings
 
 
+@lru_cache(maxsize=1)
 def _load_traffic_frame() -> pd.DataFrame:
     path = settings.RAW_DIR / "traffic_sensor_log.csv"
     frame = pd.read_csv(path)

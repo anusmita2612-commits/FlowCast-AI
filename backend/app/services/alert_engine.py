@@ -5,15 +5,8 @@ from datetime import datetime, timezone
 import pandas as pd
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.db.models import Alert
-
-
-def _load_traffic_frame() -> pd.DataFrame:
-    path = settings.RAW_DIR / "traffic_sensor_log.csv"
-    frame = pd.read_csv(path)
-    frame["timestamp"] = pd.to_datetime(frame["date"].astype(str) + " " + frame["time"], errors="coerce")
-    return frame.dropna(subset=["timestamp"]).sort_values("timestamp").reset_index(drop=True)
+from app.services.report_service import _load_traffic_frame
 
 
 def evaluate_bottleneck_rule(volume: float, capacity: float) -> bool:

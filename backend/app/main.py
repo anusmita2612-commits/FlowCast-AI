@@ -15,11 +15,13 @@ from app.api.v1.upload import router as upload_router
 from app.core.config import settings
 from app.core.db import ensure_schema, engine
 from app.db import models as db_models
+from app.services.report_service import _load_traffic_frame
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     ensure_schema(engine)
+    _load_traffic_frame()
     yield
 
 

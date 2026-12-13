@@ -78,7 +78,7 @@ describe('FlowCast dashboard', () => {
     expect(navigationButtons).toHaveLength(11);
     for (const button of navigationButtons) {
       await act(async () => button.dispatchEvent(new MouseEvent('click', { bubbles: true })));
-      expect(host.querySelector('section[aria-label]')?.getAttribute('aria-label')).toBe(button.textContent);
+      expect(host.querySelector('section[aria-label]')?.getAttribute('aria-label')).toBe(button.textContent?.replace(/^\d+/, ''));
     }
   });
 });

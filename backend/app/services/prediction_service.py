@@ -5,13 +5,7 @@ import json
 import pandas as pd
 
 from app.core.config import settings
-
-
-def _load_traffic_frame() -> pd.DataFrame:
-    path = settings.RAW_DIR / "traffic_sensor_log.csv"
-    frame = pd.read_csv(path)
-    frame["timestamp"] = pd.to_datetime(frame["date"].astype(str) + " " + frame["time"], errors="coerce")
-    return frame.dropna(subset=["timestamp"]).sort_values("timestamp").reset_index(drop=True)
+from app.services.report_service import _load_traffic_frame
 
 
 def build_prediction_payload(road_id: str, horizon_min: int, interpolated: bool | None = None) -> dict[str, object]:

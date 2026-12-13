@@ -5,8 +5,8 @@ from datetime import datetime, timezone
 import pandas as pd
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.db.models import Recommendation
+from app.services.report_service import _load_traffic_frame
 
 
 def recommend_action(condition: str, vc_ratio: float = 0.0, speed_delta: float = 0.0, signal_timing: float = 0.0) -> dict[str, str | float]:
@@ -43,10 +43,7 @@ def recommend_action(condition: str, vc_ratio: float = 0.0, speed_delta: float =
 
 
 def build_recommendations(db: Session | None = None, horizon_min: int = 30) -> list[dict[str, object]]:
-    path = settings.RAW_DIR / "traffic_sensor_log.csv"
-    frame = pd.read_csv(path)
-    frame["timestamp"] = pd.to_datetime(frame["date"].astype(str) + " " + frame["time"].astype(str), errors="coerce")
-    frame = frame.dropna(subset=["timestamp", "traffic_volume", "road_capacity", "avg_speed"])
+    frame = _load_traffic_frame().dropna(subset=["traffic_volume", "road_capacity", "avg_speed"]).copy()
     frame = frame.sort_values(["road_id", "timestamp"])
     latest = frame.groupby("road_id", as_index=False).tail(1)
     speed_delta = frame.groupby("road_id")["avg_speed"].transform(lambda values: values.diff().rolling(4, min_periods=1).mean())
