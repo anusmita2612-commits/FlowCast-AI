@@ -1,0 +1,22 @@
+version: '3.9'
+
+services:
+  db:
+    image: timescale/timescaledb-ha:pg15
+    container_name: flowcast-db
+    environment:
+      POSTGRES_DB: flowcast
+      POSTGRES_USER: flowcast
+      POSTGRES_PASSWORD: flowcast
+    ports:
+      - "5432:5432"
+    volumes:
+      - flowcast_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U flowcast -d flowcast"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  flowcast_pgdata:

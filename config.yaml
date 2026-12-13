@@ -1,0 +1,47 @@
+project:
+  name: flowcast
+  corridor_name: Northline Corridor
+  data_grain_minutes: 30
+  horizons_minutes: [15, 30, 60]
+  h3_window: 12
+  graph_k_neighbors: 3
+  graph_radius_meters: 2500
+  deterministic_seed: 42
+
+splits:
+  train_start: "2025-01-01"
+  train_end: "2025-03-31"
+  val_end: "2025-04-30"
+  test_end: "2025-05-31"
+
+thresholds:
+  congestion_warning: 0.85
+  congestion_critical: 1.0
+  accident_recall_target: 0.8
+  volume_mape_target: 0.12
+  congestion_macro_f1_target: 0.80
+  accident_roc_auc_target: 0.75
+
+model:
+  learning_rate: 0.001
+  batch_size: 64
+  dropout: 0.2
+  focal_loss_gamma: 2.0
+  mc_dropout_passes: 30
+
+graph:
+  sigma: 1200.0
+  node_count: 25
+  adjacency_path: "data/processed/adjacency.npy"
+
+api:
+  cors_origins:
+    - "http://localhost:5173"
+    - "http://127.0.0.1:5173"
+  upload_rate_limit_per_minute: 5
+
+assumptions:
+  no_lane_data: true
+  no_streaming: true
+  15_min_interpolated: true
+  single_corridor: true
